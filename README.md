@@ -1,10 +1,22 @@
-# Legal Case Automation
+<div align="center">
+
+<img src="./assets/banner.png" alt="Legal Case Automation — local-first legal document drafting" width="100%" />
+
+# Legal Case Automation · 法律案件材料自动化
+
+**Turn a pile of messy Chinese consumer-dispute case materials into organized evidence, a missing-evidence checklist, and finalize-ready first-draft legal documents. Local-first. AI optional. Every draft is a review draft.**
+
+[![tests](https://img.shields.io/badge/tests-12%20passing-2fae6a)]() [![license](https://img.shields.io/badge/license-MIT-6b8cff)](./LICENSE) [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab)]() [![local-first](https://img.shields.io/badge/local--first-no%20data%20egress-0e7c66)]()
+
+[Project site](https://legal-case-automation.vercel.app) · [PRD](./docs/PRD.md) · [Runbook](./docs/RUNBOOK.md)
+
+</div>
 
 Local-first Python tool for Chinese consumer-dispute and legal-consultation material intake, evidence organization, missing-evidence review, and first-draft legal documents.
 
 This project is built for real case files, not demos: it preserves original material copies, keeps AI optional, and treats generated legal text as a review draft.
 
-**Project site:** https://legal-case-automation.vercel.app · **Source for the site:** [`web/`](web/) (static landing page).
+The static landing page source lives in [`web/`](web/).
 
 ## Features
 
