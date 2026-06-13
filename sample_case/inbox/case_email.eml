@@ -1,0 +1,27 @@
+Subject: =?utf-8?b?5byg5LiJ5raI6LS557u05p2D5p2Q5paZ5o+Q5Lqk?=
+From: client@example.com
+To: law@example.com
+Date: Thu, 21 May 2026 10:00:00 +0800
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============8516420780710698252=="
+
+--===============8516420780710698252==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+5oKo5aW977yM6ZmE5Lu25piv5oiR55uu5YmN6IO95om+5Yiw55qE5LuY5qy+5ZKM6IGK5aSp5p2Q
+5paZ44CC5ZWG5a625om/6K+65LiN6L+H5YyF6YCA5L2G546w5Zyo5ouS57ud6YCA5qy+44CCCg==
+
+--===============8516420780710698252==
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+ filename*0*=utf-8''%E8%81%8A%E5%A4%A9%E8%AE%B0%E5%BD%95_%E9%80%80%E6%AC%BE;
+ filename*1*=%E6%B2%9F%E9%80%9A.txt
+MIME-Version: 1.0
+
+MjAyNuW5tDXmnIgx5pel77yM5ZWG5a625a6i5pyN5om/6K+66K++56iL5LiN5ruh5oSP5Y+v6YCA
+6LS544CCMjAyNuW5tDXmnIg15pel77yM5a6i5oi355Sz6K+36YCA5qy+77yM5a6i5pyN6KGo56S6
+5LiN6IO96YCA5qy+44CC
+
+--===============8516420780710698252==--
