@@ -16,6 +16,8 @@ def extract_text(path: Path, category: str) -> tuple[str, str | None]:
         return read_text_best_effort(path), None
     if suffix == ".docx":
         return extract_docx_text(path), None
+    if suffix == ".doc":
+        return "", "Legacy .doc extraction pending: convert to .docx or run an external document-text extractor."
     if suffix == ".eml":
         return extract_eml_body(path), None
     if suffix == ".pdf":

@@ -60,6 +60,7 @@ def create_sample(inbox: Path) -> None:
     msg["Date"] = "Thu, 21 May 2026 10:00:00 +0800"
     msg.set_content("您好，附件是我目前能找到的付款和聊天材料。商家承诺不过包退但现在拒绝退款。")
     msg.add_attachment((inbox / "聊天记录_退款沟通.txt").read_bytes(), maintype="text", subtype="plain", filename="聊天记录_退款沟通.txt")
+    msg.set_boundary("===============8516420780710698252==")
     (inbox / "case_email.eml").write_bytes(msg.as_bytes())
 
 

@@ -10,14 +10,14 @@ from .extractors import extract_text
 from .intake import collect_sources
 from .llm import provider_status, summarize_with_provider
 from .models import CaseContext, EvidenceItem
-from .utils import copy_preserve, ensure_dir, now_id, sha256_file, slugify
+from .utils import copy_preserve, ensure_dir, now_id, sha256_file, slugify, unique_path
 
 
 def run_pipeline(input_path: Path, output_root: Path, context: CaseContext) -> Path:
     if not context.case_id:
         context.case_id = now_id()
     case_slug = f"{context.case_id}_{slugify(context.case_type)}"
-    case_dir = ensure_dir(output_root / "cases" / case_slug)
+    case_dir = ensure_dir(unique_path(output_root / "cases" / case_slug))
     dirs = create_case_dirs(case_dir)
     attachment_stage = ensure_dir(case_dir / "_staging_attachments")
     sources = collect_sources(input_path, attachment_stage)
@@ -84,7 +84,7 @@ def summarize_text(text: str, filename: str, pending: str | None) -> str:
     if not clean:
         return f"{filename}: 未提取到可用文本。"
     ai_summary = summarize_with_provider(clean, "请用中文用一两句话概括该证据材料与消费维权/行政或民事争议的关系。不要编造未出现的信息。")
-    if ai_summary and not ai_summary.startswith("["):
+    if ai_summary:
         return ai_summary.strip()
     return clean[:180]
 

@@ -1,7 +1,20 @@
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
+
+try:
+    from dotenv import find_dotenv, load_dotenv
+except Exception:  # pragma: no cover - optional import guard
+    find_dotenv = None
+    load_dotenv = None
+
+
+LOGGER = logging.getLogger(__name__)
+DEFAULT_OPENAI_MODEL = "gpt-5.5"
+DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
+_DOTENV_LOADED = False
 
 
 @dataclass
@@ -12,25 +25,61 @@ class ProviderStatus:
     deepseek_model: str
 
 
+@dataclass(frozen=True)
+class ProviderFailure:
+    provider: str
+    model: str
+    message: str
+
+
+@dataclass(frozen=True)
+class ProviderResult:
+    content: str | None = None
+    failure: ProviderFailure | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.content is not None and self.failure is None
+
+
+def _load_env() -> None:
+    global _DOTENV_LOADED
+    if _DOTENV_LOADED or load_dotenv is None:
+        return
+    if find_dotenv is not None:
+        dotenv_path = find_dotenv(usecwd=True)
+        if dotenv_path:
+            load_dotenv(dotenv_path=dotenv_path, override=False)
+    else:
+        load_dotenv(override=False)
+    _DOTENV_LOADED = True
+
+
 def provider_status() -> ProviderStatus:
+    _load_env()
     return ProviderStatus(
         openai_available=bool(os.getenv("OPENAI_API_KEY")),
         deepseek_available=bool(os.getenv("DEEPSEEK_API_KEY")),
-        openai_model=os.getenv("OPENAI_MODEL", "gpt-5.5"),
-        deepseek_model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+        openai_model=os.getenv("OPENAI_MODEL", DEFAULT_OPENAI_MODEL),
+        deepseek_model=os.getenv("DEEPSEEK_MODEL", DEFAULT_DEEPSEEK_MODEL),
     )
 
 
 def summarize_with_provider(text: str, instruction: str) -> str | None:
+    result = summarize_with_provider_result(text, instruction)
+    return result.content
+
+
+def summarize_with_provider_result(text: str, instruction: str) -> ProviderResult:
     status = provider_status()
     if status.deepseek_available:
         return _deepseek_chat(text, instruction, status.deepseek_model)
     if status.openai_available:
         return _openai_response(text, instruction, status.openai_model)
-    return None
+    return ProviderResult()
 
 
-def _openai_response(text: str, instruction: str, model: str) -> str | None:
+def _openai_response(text: str, instruction: str, model: str) -> ProviderResult:
     try:
         from openai import OpenAI
 
@@ -39,12 +88,13 @@ def _openai_response(text: str, instruction: str, model: str) -> str | None:
             model=model,
             input=[{"role": "system", "content": instruction}, {"role": "user", "content": text[:20000]}],
         )
-        return getattr(resp, "output_text", None)
+        return ProviderResult(content=getattr(resp, "output_text", None))
     except Exception as exc:
-        return f"[OpenAI调用失败，已降级为规则输出：{exc}]"
+        LOGGER.exception("OpenAI request failed for model %s", model)
+        return ProviderResult(failure=ProviderFailure(provider="openai", model=model, message=str(exc)))
 
 
-def _deepseek_chat(text: str, instruction: str, model: str) -> str | None:
+def _deepseek_chat(text: str, instruction: str, model: str) -> ProviderResult:
     try:
         from openai import OpenAI
 
@@ -54,6 +104,7 @@ def _deepseek_chat(text: str, instruction: str, model: str) -> str | None:
             messages=[{"role": "system", "content": instruction}, {"role": "user", "content": text[:20000]}],
             temperature=0.2,
         )
-        return resp.choices[0].message.content
+        return ProviderResult(content=resp.choices[0].message.content)
     except Exception as exc:
-        return f"[DeepSeek调用失败，已降级为规则输出：{exc}]"
+        LOGGER.exception("DeepSeek request failed for model %s", model)
+        return ProviderResult(failure=ProviderFailure(provider="deepseek", model=model, message=str(exc)))
