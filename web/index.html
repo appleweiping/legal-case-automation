@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legal Case Automation · 法律案件材料自动化整理与文书生成</title>
+<meta name="description" content="本地优先的法律案件材料自动化工具：从邮箱/文件夹导入证据，自动分类、结构化、查缺补漏，并生成民事起诉状、行政复议等文书初稿。证据不出本机。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  :root{
+    --ink:#1a2330; --ink2:#3d4a5c; --mute:#6b7787; --line:#e4e8ee;
+    --bg:#fbfcfd; --card:#ffffff; --brand:#1f4e79; --brand2:#2c6fb3;
+    --accent:#b3742f; --ok:#1f7a4d; --soft:#f3f6fa;
+    --shadow:0 1px 2px rgba(20,40,70,.04),0 8px 28px rgba(20,40,70,.06);
+    --maxw:1080px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:var(--bg);line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+
+  /* nav */
+  header{position:sticky;top:0;z-index:20;backdrop-filter:saturate(1.4) blur(10px);
+    background:rgba(251,252,253,.82);border-bottom:1px solid var(--line)}
+  nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+  .logo .mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--brand),var(--brand2));
+    display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:var(--shadow)}
+  .nav-links{display:flex;gap:26px;align-items:center;font-size:14.5px;color:var(--ink2)}
+  .nav-links a:hover{color:var(--brand)}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:9px;font-weight:600;font-size:14.5px;
+    border:1px solid transparent;transition:.18s;cursor:pointer;white-space:nowrap}
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:var(--shadow)}
+  .btn-primary:hover{background:#163a5c;transform:translateY(-1px)}
+  .btn-ghost{border-color:var(--line);background:var(--card);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--brand2);color:var(--brand)}
+  @media(max-width:680px){.nav-links{display:none}}
+
+  /* hero */
+  .hero{padding:84px 0 64px;position:relative;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(1100px 420px at 78% -8%,rgba(44,111,179,.10),transparent 60%),
+    radial-gradient(700px 320px at 6% 8%,rgba(179,116,47,.07),transparent 60%);z-index:-1}
+  .eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:600;color:var(--brand);
+    background:var(--soft);border:1px solid var(--line);padding:6px 13px;border-radius:999px;margin-bottom:22px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.12;letter-spacing:-.5px;font-weight:800;max-width:16ch}
+  h1 .hl{color:var(--brand)}
+  .lead{margin-top:20px;font-size:clamp(16px,2.1vw,19px);color:var(--ink2);max-width:60ch}
+  .cta{display:flex;gap:14px;margin-top:32px;flex-wrap:wrap}
+  .trust{margin-top:26px;display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+  .trust b{color:var(--ink)}
+
+  /* pipeline strip */
+  .pipe{margin-top:54px;display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .pstep{padding:18px 16px;border-right:1px solid var(--line);position:relative}
+  .pstep:last-child{border-right:none}
+  .pstep .n{font-size:12px;color:var(--brand2);font-weight:700}
+  .pstep .t{font-weight:700;margin-top:4px;font-size:14.5px}
+  .pstep .d{font-size:12.5px;color:var(--mute);margin-top:3px}
+  @media(max-width:780px){.pipe{grid-template-columns:1fr 1fr}.pstep{border-bottom:1px solid var(--line)}}
+
+  /* sections */
+  section{padding:62px 0}
+  .sec-head{max-width:54ch}
+  .kicker{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.6px;text-transform:uppercase}
+  h2{font-size:clamp(23px,3.4vw,33px);letter-spacing:-.3px;margin-top:10px;font-weight:800}
+  .sub{color:var(--ink2);margin-top:12px;font-size:16.5px}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;box-shadow:var(--shadow);transition:.18s}
+  .card:hover{transform:translateY(-3px);border-color:#d5dde7}
+  .card .ic{width:40px;height:40px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:19px;margin-bottom:14px}
+  .card h3{font-size:16.5px;font-weight:700}
+  .card p{color:var(--ink2);font-size:14.5px;margin-top:7px}
+
+  /* docs row */
+  .docs{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow)}
+  .chip span{color:var(--brand)}
+
+  /* privacy band */
+  .band{background:linear-gradient(180deg,#fff,var(--soft));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .privacy{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}
+  @media(max-width:780px){.privacy{grid-template-columns:1fr}}
+  .plist{list-style:none;margin-top:18px;display:grid;gap:12px}
+  .plist li{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--ink2)}
+  .plist .k{color:var(--ok);font-weight:800;flex:none}
+  .panel{background:var(--ink);color:#dbe4ef;border-radius:14px;padding:22px;font-size:13.5px;box-shadow:var(--shadow)}
+  .panel .pl{color:#7fa6d6}.panel .pc{color:#9ad1a8}.panel .pk{color:#e6b877}
+
+  /* quickstart */
+  .code{background:#0f1722;color:#cdd9e8;border-radius:14px;padding:22px 22px;margin-top:24px;overflow:auto;font-size:13.5px;line-height:1.85;box-shadow:var(--shadow)}
+  .code .c{color:#5d7188}.code .p{color:#7fb2e6}.code .s{color:#c79a64}
+
+  footer{border-top:1px solid var(--line);padding:40px 0;color:var(--mute);font-size:13.5px}
+  .foot{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+  .badge{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <div class="logo"><div class="mark">⚖</div><span>Legal&nbsp;Case&nbsp;Automation</span></div>
+  <div class="nav-links">
+    <a href="#how">流程</a><a href="#features">能力</a><a href="#privacy">隐私边界</a><a href="#start">快速开始</a>
+  </div>
+  <a class="btn btn-primary" href="#start">立即试用 →</a>
+</nav></div></header>
+
+<div class="hero"><div class="wrap">
+  <div class="eyebrow"><span class="dot"></span> 本地优先 · 证据不出本机 · 开源</div>
+  <h1>把一堆<span class="hl">杂乱的案件材料</span>，整理成可定稿的法律文书</h1>
+  <p class="lead">面向消费维权、法律咨询与民事诉讼：从邮箱或文件夹一键导入证据，自动分类、结构化、按规则查缺补漏，并生成起诉状、行政复议等文书初稿——全程在你本机运行，AI 只做辅助整理，最终判断仍归你。</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="#start">▸ 三步跑通本地流程</a>
+    <a class="btn btn-ghost" href="#how">看它怎么工作</a>
+  </div>
+  <div class="trust">
+    <div><b>4 类</b> 文书初稿</div><div><b>8 类</b> 证据自动归档</div><div><b>md / docx / xlsx / json</b> 多格式导出</div><div><b>0</b> 证据上云</div>
+  </div>
+
+  <div class="pipe">
+    <div class="pstep"><div class="n">01</div><div class="t">导入</div><div class="d">.eml 邮件 / 材料文件夹</div></div>
+    <div class="pstep"><div class="n">02</div><div class="t">分类归档</div><div class="d">图片·录音·聊天·凭证·合同</div></div>
+    <div class="pstep"><div class="n">03</div><div class="t">结构化</div><div class="d">摘要·时间线·证据目录</div></div>
+    <div class="pstep"><div class="n">04</div><div class="t">查缺</div><div class="d">缺失证据清单 + 补证话术</div></div>
+    <div class="pstep"><div class="n">05</div><div class="t">生成文书</div><div class="d">起诉状 / 复议 / 举报…</div></div>
+  </div>
+</div></div>
+
+<section id="features"><div class="wrap">
+  <div class="sec-head"><div class="kicker">核心能力</div>
+    <h2>不替代律师判断，但把重复劳动做到位</h2>
+    <p class="sub">每一步都保留原始证据的只读副本，整理结果写入独立目录，证据到文书全程可追溯。</p>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="ic">📥</div><h3>多来源导入</h3><p>支持 <b>.eml</b> 邮件（正文 + 附件）与普通材料文件夹；附件文件名经过路径安全清洗，恶意/转发邮件也无法越权写盘。</p></div>
+    <div class="card"><div class="ic">🗂️</div><h3>证据自动分类</h3><p>图片、录音、视频、聊天记录、付款凭证、合同协议、行政材料、其他——八类自动归档，目录名保持 ASCII，跨平台稳定。</p></div>
+    <div class="card"><div class="ic">🧾</div><h3>文本与多模态提取</h3><p>直接提取 txt/md/docx/eml 文本；图片与音视频生成待识别任务，预留 OpenAI 视觉 / 转写接口，按需补处理。</p></div>
+    <div class="card"><div class="ic">🔎</div><h3>规则化查缺</h3><p>按案由规则比对应有证据，输出缺失证据清单与给客户的补证话术——把"还差什么"变成可执行清单。</p></div>
+    <div class="card"><div class="ic">📝</div><h3>文书初稿生成</h3><p>民事起诉状、行政复议申请书、举报履职申请书、行政起诉状四类模板，证据引用可回溯，供人工审核定稿。</p></div>
+    <div class="card"><div class="ic">🔌</div><h3>模型可选，无 key 也能跑</h3><p>OpenAI / DeepSeek 适配器均为可选；没有 key 时用规则与模板跑通全流程，多模态任务留到 <span class="mono">pending_tasks.md</span>。</p></div>
+  </div>
+  <div class="docs">
+    <div class="chip"><span>›</span> 民事起诉状</div>
+    <div class="chip"><span>›</span> 行政复议申请书</div>
+    <div class="chip"><span>›</span> 举报履职申请书</div>
+    <div class="chip"><span>›</span> 行政起诉状</div>
+  </div>
+</div></section>
+
+<div class="band"><section id="privacy"><div class="wrap"><div class="privacy">
+  <div>
+    <div class="kicker">隐私 · 边界</div>
+    <h2>当事人的材料，凭什么交给一个工具？</h2>
+    <p class="sub">因为它根本不往外传。整个流水线默认在你本机跑完，云端模型只在你显式配置 key 时、只对你选择的内容调用。</p>
+    <ul class="plist">
+      <li><span class="k">✓</span> 证据原件只读，所有整理结果写入独立目录，绝不改动原始材料。</li>
+      <li><span class="k">✓</span> 无 key 时零外部调用——纯规则 + 模板本地完成。</li>
+      <li><span class="k">✓</span> AI 仅做辅助整理与草稿，不凭空补充事实或证据，不替代法律判断。</li>
+      <li><span class="k">✓</span> 附件落盘前做路径包含校验，杜绝 .eml 路径穿越。</li>
+    </ul>
+  </div>
+  <div class="panel mono">
+<span class="pc"># 一切都在本机这棵目录里</span><br>
+workspace/cases/&lt;案号&gt;_&lt;案由&gt;/<br>
+├─ <span class="pl">01_original_materials/</span>  <span class="pc"># 只读原件副本</span><br>
+├─ <span class="pl">02_classified/</span>         <span class="pc"># 八类归档</span><br>
+├─ <span class="pk">case_summary.md</span><br>
+├─ <span class="pk">timeline.md</span> · <span class="pk">evidence_index.xlsx</span><br>
+├─ <span class="pk">missing_evidence.md</span><br>
+└─ <span class="pl">drafts/</span> <span class="pc"># 起诉状·复议·举报…</span>
+  </div>
+</div></div></section></div>
+
+<section id="how"><div class="wrap">
+  <div class="sec-head"><div class="kicker">工作方式</div>
+    <h2>一条命令，邮件进，文书出</h2>
+    <p class="sub">借鉴成熟文书自动化（interview → assembly）的思路：先把非结构化材料标准化，再在结构化数据上做规则与模板，AI 只在需要语义理解处介入。</p>
+  </div>
+  <div id="start" class="code mono">
+<span class="c"># 1. 安装（本地虚拟环境）</span><br>
+python -m venv .venv<br>
+.venv\Scripts\python -m pip install -e .<br><br>
+<span class="c"># 2. 生成一个示例案件</span><br>
+python -m legal_case.cli <span class="p">init-sample</span><br><br>
+<span class="c"># 3. 跑完整流程：导入 → 分类 → 结构化 → 查缺 → 生成文书</span><br>
+python -m legal_case.cli <span class="p">run</span> \<br>
+&nbsp;&nbsp;--input sample_case\inbox \<br>
+&nbsp;&nbsp;--case-type <span class="s">consumer_fraud</span> \<br>
+&nbsp;&nbsp;--client-name <span class="s">张三</span> --opponent-name <span class="s">某教育咨询公司</span><br><br>
+<span class="c"># 输出在 workspace/cases/&lt;案号&gt;_&lt;案由&gt;/</span>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><div class="foot">
+  <div class="logo"><div class="mark">⚖</div><span>Legal Case Automation</span></div>
+  <div>本地优先的法律案件自动化 · AI 辅助、人工定稿 · 开源</div>
+  <div class="badge">v0.1 · MVP</div>
+</div></div></footer>
+</body>
+</html>
