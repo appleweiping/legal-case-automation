@@ -14,7 +14,23 @@ except Exception:  # pragma: no cover - optional import guard
 LOGGER = logging.getLogger(__name__)
 DEFAULT_OPENAI_MODEL = "gpt-5.5"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
+DEFAULT_LLM_TIMEOUT_SECONDS = 60.0
 _DOTENV_LOADED = False
+
+
+def _llm_timeout() -> float:
+    """Request timeout (seconds) for LLM calls, overridable via LLM_TIMEOUT_SECONDS.
+
+    A hung provider connection must not block the whole pipeline indefinitely.
+    """
+    raw = os.getenv("LLM_TIMEOUT_SECONDS")
+    if not raw:
+        return DEFAULT_LLM_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_LLM_TIMEOUT_SECONDS
+    return value if value > 0 else DEFAULT_LLM_TIMEOUT_SECONDS
 
 
 @dataclass
@@ -83,7 +99,7 @@ def _openai_response(text: str, instruction: str, model: str) -> ProviderResult:
     try:
         from openai import OpenAI
 
-        client = OpenAI()
+        client = OpenAI(timeout=_llm_timeout())
         resp = client.responses.create(
             model=model,
             input=[{"role": "system", "content": instruction}, {"role": "user", "content": text[:20000]}],
@@ -98,7 +114,11 @@ def _deepseek_chat(text: str, instruction: str, model: str) -> ProviderResult:
     try:
         from openai import OpenAI
 
-        client = OpenAI(api_key=os.getenv("DEEPSEEK_API_KEY"), base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"))
+        client = OpenAI(
+            api_key=os.getenv("DEEPSEEK_API_KEY"),
+            base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+            timeout=_llm_timeout(),
+        )
         resp = client.chat.completions.create(
             model=model,
             messages=[{"role": "system", "content": instruction}, {"role": "user", "content": text[:20000]}],

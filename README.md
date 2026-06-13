@@ -38,6 +38,10 @@ python -m venv .venv
 .\.venv\Scripts\python -m legal_case.cli run --input sample_case\inbox --case-type consumer_fraud --client-name 张三 --opponent-name 某某教育咨询有限公司
 ```
 
+After `pip install -e .`, the same entry points are installed as console scripts —
+`legalcase init-sample` / `legalcase run ...` (alias: `legal-case`) — so you can drop
+the `python -m legal_case.cli` prefix.
+
 The run writes a new case workspace under:
 
 ```text
@@ -147,9 +151,10 @@ OPENAI_MODEL=gpt-5.5
 DEEPSEEK_API_KEY=
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_MODEL=deepseek-chat
+LLM_TIMEOUT_SECONDS=60
 ```
 
-`gpt-5.5` is kept as the default because OpenAI's current API model docs list `gpt-5.5` as a valid model ID. Override `OPENAI_MODEL` if your account does not have access or you want a lower-cost model.
+`gpt-5.5` is only the default model id, and the tool does not validate it — the value is passed straight through to the provider. Set `OPENAI_MODEL` to a model your account actually has access to (or a lower-cost one). `LLM_TIMEOUT_SECONDS` bounds each request so a hung connection cannot block the run.
 
 ## How It Compares
 
