@@ -4,6 +4,8 @@ Local-first Python tool for Chinese consumer-dispute and legal-consultation mate
 
 This project is built for real case files, not demos: it preserves original material copies, keeps AI optional, and treats generated legal text as a review draft.
 
+**Project site:** https://legal-case-automation.vercel.app · **Source for the site:** [`web/`](web/) (static landing page).
+
 ## Features
 
 - Import a folder or `.eml` email with attachments.
