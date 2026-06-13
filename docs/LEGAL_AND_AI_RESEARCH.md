@@ -1,17 +1,30 @@
-# 调研摘记：法律文书、证据与模型边界
+# Legal and AI Boundary Notes
 
-## 官方资料依据
+This file records product boundaries that affect implementation decisions. It is not legal advice.
 
-- OpenAI 官方文档：最新模型页显示 `gpt-5.5` 是当前旗舰模型，支持 Responses API、图像输入、结构化输出和更高 reasoning effort；音频转写可使用 `gpt-4o-transcribe`、`gpt-4o-mini-transcribe`，需要说话人标签时使用 `gpt-4o-transcribe-diarize`。
-- 最高人民法院诉讼文书样式：民事起诉状应包含原告、被告、诉讼请求、事实与理由、证据和证据来源、证人姓名和住所等核心部分。
-- 《最高人民法院关于民事诉讼证据的若干规定》将网页、博客、微博、短信、电子邮件、即时通信、通讯群组等网络应用服务通信信息，以及用户注册信息、身份认证信息、电子交易记录、通信记录、登录日志等列为电子数据类型。
-- 司法部行政复议文书示范文本可作为行政复议申请书字段设计参考。
-- 市场监管投诉举报处理规则要求投诉举报材料能明确被投诉举报对象、事实、请求和相关证据线索。
+## Source Notes
 
-## 产品化边界
+- OpenAI API models documentation, checked 2026-06-13: `gpt-5.5` is listed as a valid API model ID. The project keeps it as the default `OPENAI_MODEL`, while allowing local override through `.env`.
+- OpenAI transcription model names used in configuration remain optional: `gpt-4o-mini-transcribe` and `gpt-4o-transcribe-diarize`.
+- docassemble is a mature open-source guided-interview and document-assembly platform built around Python, YAML, and Markdown. This project is not trying to replace that model; it focuses first on evidence intake and local case-workspace hygiene.
 
-1. 证据整理比文书生成更优先。缺证时强行写“高质量诉状”会产生事实风险。
-2. 电子数据应保留原始载体、来源路径、取得方式、时间、哈希和转写/识别过程。
-3. 聊天记录、邮件、付款凭证需要完整上下文，不能只截取对自己有利的几张图。
-4. 音视频转写必须保留原文件，并记录转写模型、时间、输出文件和人工校对状态。
-5. AI 文书必须输出“待补事实/证据”和“人工审核提示”，避免把不确定事实写成确定事实。
+## Product Boundaries
+
+1. Evidence organization comes before document generation. A polished draft without sufficient evidence is a product failure.
+2. Electronic evidence should preserve source path, source kind, original filename, hash, and any extraction/transcription status.
+3. Chat records, emails, payment proof, platform screenshots, and administrative replies need surrounding context. The system should request missing context rather than infer it.
+4. Media recognition must produce pending tasks unless a configured local/provider adapter actually performs OCR or transcription.
+5. Provider output must be treated as draft support. It should never silently replace deterministic missing-evidence rules.
+6. Provider errors must be logged and must not be written into legal drafts as if they were content.
+
+## Drafting Boundary
+
+Generated documents should always include:
+
+- parties / agency / court fields that remain explicitly pending when not provided
+- factual summary limited to available evidence and user-provided facts
+- evidence list with source references
+- missing-fact and missing-evidence sections
+- human review warnings
+
+The current templates are intentionally conservative. They are designed to help a lawyer or legal worker review, revise, and finalize the case, not to automate filing.

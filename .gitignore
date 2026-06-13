@@ -1,7 +1,17 @@
 .venv/
+.pytest_cache/
 __pycache__/
+**/__pycache__/
 *.pyc
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 .env
+.agent/
 workspace/
 output/
+build/
+dist/
+*.egg-info/
 .DS_Store

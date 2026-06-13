@@ -1,20 +1,31 @@
 # Runbook
 
-## 本地运行
+## Environment Setup
 
 ```powershell
-cd D:\Project\legal-case-automation
-$env:PYTHONPATH='src'
-python -m legal_case.cli init-sample
-python -m legal_case.cli run --input sample_case\inbox --case-type consumer_fraud --client-name 张三 --opponent-name 某某教育咨询有限公司 --case-id CASE-DEMO
+cd D:\Company\legal-case-automation
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e ".[test]"
 ```
 
-## 输出位置
+Use `pip install -e .` when you only need the CLI and not the test runner.
+
+## Sample Run
+
+```powershell
+.\.venv\Scripts\python -m legal_case.cli init-sample
+.\.venv\Scripts\python -m legal_case.cli run `
+  --input sample_case\inbox `
+  --case-type consumer_fraud `
+  --case-id CASE-DEMO `
+  --client-name 张三 `
+  --opponent-name 某某教育咨询有限公司
+```
+
+Expected output:
 
 ```text
-workspace/cases/<case-id>_<case-type>/
-  01_original_materials/
-  02_ai_results/
+workspace/cases/CASE-DEMO_consumer-fraud/
   03_case_analysis/
   04_evidence_directory/
   05_document_drafts/
@@ -22,25 +33,62 @@ workspace/cases/<case-id>_<case-type>/
   case_manifest.json
 ```
 
-## 无依赖降级
+If `CASE-DEMO_consumer-fraud` already exists, the new run is written to `CASE-DEMO_consumer-fraud_2`, then `_3`, and so on.
 
-如果未安装 `python-docx` 或 `openpyxl`：
-
-- Word 导出会保留 Markdown。
-- Excel 导出会降级为 CSV。
-
-这保证客户电脑先能跑通流程，再逐步补依赖。
-
-## API 模式
-
-复制 `config/settings.example.env` 为 `.env`，填入本地 key。当前代码只在有 key 时尝试模型摘要；图片/音视频批处理将在下一阶段接入。
-
-## 当前测试
-
-当前环境没有安装 pytest 时可用下面的轻量测试：
+## Real Case Run
 
 ```powershell
-$env:PYTHONPATH='src'
-python -c "import importlib.util; spec=importlib.util.spec_from_file_location('tr','tests/test_rules.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.test_classify_payment_and_chat(); m.test_missing_evidence_detects_gap(); print('test_rules passed')"
-python -c "import importlib.util, tempfile; from pathlib import Path; spec=importlib.util.spec_from_file_location('tp','tests/test_pipeline.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.test_pipeline_sample(Path(tempfile.mkdtemp())); print('test_pipeline passed')"
+.\.venv\Scripts\python -m legal_case.cli run `
+  --input D:\cases\client-inbox `
+  --output workspace `
+  --case-type consumer_fraud `
+  --case-id CASE-2026-001 `
+  --client-name "客户姓名" `
+  --opponent-name "相对方名称" `
+  --claim-goal "退款、赔偿、承担维权成本" `
+  --facts-hint "客户补充的关键事实"
 ```
+
+## Output Review Checklist
+
+After each run, check:
+
+- `case_manifest.json` exists and has the expected client / opponent metadata.
+- `03_case_analysis/case_summary.md` summarizes only available facts.
+- `03_case_analysis/missing_evidence.md` lists missing proof instead of hiding gaps.
+- `04_evidence_directory/evidence_directory.xlsx` has evidence IDs, hashes, and proof purposes.
+- `05_document_drafts/` contains the four `.md` and four `.docx` drafts.
+- `REVIEW_CHECKLIST.md` records provider availability and model names.
+
+## Optional Provider Mode
+
+By default, the pipeline is local and makes no provider calls. To enable summaries through provider adapters:
+
+```powershell
+Copy-Item config\settings.example.env .env
+notepad .env
+```
+
+Fill only keys that should be used on this machine. The `.env` file is ignored by Git.
+
+Current defaults:
+
+- `OPENAI_MODEL=gpt-5.5`
+- `DEEPSEEK_MODEL=deepseek-chat`
+
+If a provider call fails because of authentication, access, network, or API errors, the error is logged and the pipeline falls back to deterministic local text summaries.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python -m pytest -q
+```
+
+No API key is required for the test suite.
+
+## Evidence Safety
+
+- Do not edit files under generated `00_original_email` or `01_original_materials`.
+- Keep real client material out of Git.
+- Keep `.env`, `workspace/`, `.agent/`, caches, and build metadata uncommitted.
+- Treat all generated legal documents as drafts requiring human review.

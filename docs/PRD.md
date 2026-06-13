@@ -1,62 +1,70 @@
-# 案件材料自动化整理与法律文书生成系统 PRD
+# PRD: Legal Case Automation
 
-## 1. 背景
+## 1. Background
 
-目标用户从事消费维权、法律咨询、民事诉讼材料整理和文书写作。证据来源主要通过邮箱提交，材料形态包含照片、录音、视频、聊天记录、付款凭证、合同、行政材料等。核心痛点不是“不会写文书”，而是客户提交材料缺失、混乱、无法支撑高质量诉状或行政文书。
+Target users handle Chinese consumer disputes, legal-consultation intake, civil complaint preparation, and administrative complaint / reconsideration workflows. Client evidence usually arrives as mixed files or forwarded emails: screenshots, chat logs, payment proof, contracts, platform pages, administrative replies, audio, video, and free-form explanations.
 
-## 2. 产品目标
+The core product problem is not "write a lawsuit automatically." It is: client materials are incomplete, scattered, and difficult to review. A useful tool must preserve originals, structure evidence, surface gaps, and create drafts that a human can verify.
 
-第一阶段目标是构建一个本地优先的案件材料处理流水线：
+## 2. Product Goals
 
-- 自动接收/导入邮箱材料并下载附件。
-- 按案件归档原始材料和 AI 识别结果。
-- 将图片、截图、录音、视频、聊天记录中的意思整理成文本。
-- 生成案件摘要、时间线、争议焦点、证据目录。
-- 按案件类型生成缺失证据清单和客户补证话术。
-- 基于模板生成行政复议申请书、举报履职申请书、行政起诉状、民事起诉状初稿。
-- 支持批量案件归档、后续检索和人工审核。
+- Create a repeatable local-first intake pipeline for folders and `.eml` files.
+- Preserve original evidence copies in a predictable case workspace.
+- Classify and catalog evidence with IDs, hashes, source metadata, summaries, and proof purposes.
+- Extract text when safe and local; mark media / unsupported files as pending tasks rather than guessing.
+- Generate missing-evidence lists based on case type.
+- Produce first-draft legal documents that clearly mark review needs and missing facts.
+- Export artifacts that are easy to inspect, edit, and archive: Markdown, Word, Excel, and JSON.
 
-## 3. 非目标
+## 3. Non-Goals
 
-- 不自动作出最终法律判断。
-- 不承诺生成可直接提交的最终诉状。
-- 不凭空补充未提供的事实或证据。
-- 第一阶段不做复杂律所协同、权限体系、在线 SaaS 多租户。
+- No automatic final legal judgment.
+- No claim that generated drafts are filing-ready.
+- No invented facts or evidence.
+- No cloud upload, telemetry, or SaaS storage by default.
+- No law-firm collaboration, permission system, or web UI in the current CLI version.
 
-## 4. MVP 范围
+## 4. Current Scope
 
-### P0
+### P0 Implemented
 
-- `.eml` 邮件导入和附件保存。
-- 文件夹导入。
-- 证据分类、编号、归档。
-- 文本/Word/邮件正文提取。
-- 音视频/图片生成待处理任务；有 API key 时调用模型处理。
-- 证据目录 Excel/Markdown。
-- 时间线 Markdown/Excel。
-- 缺失证据清单。
-- 四类文书 Markdown/Word 草稿。
+- Folder import.
+- `.eml` import with attachment extraction.
+- Attachment filename sanitization against path traversal.
+- Evidence classification for common consumer/legal-dispute material types.
+- Text extraction for `.txt`, `.md`, `.csv`, `.json`, `.docx`, and `.eml`.
+- Pending tasks for PDF, images, audio, video, and legacy `.doc`.
+- Case summary, timeline, missing-evidence checklist, and client follow-up wording.
+- Evidence directory exports.
+- Four legal draft templates:
+  - civil complaint
+  - administrative reconsideration application
+  - duty-performance application / complaint material
+  - administrative complaint
+- Markdown, DOCX, XLSX, and JSON outputs.
+- Optional OpenAI / DeepSeek summary adapter with logged failures and deterministic fallback.
 
-### P1
+### P1 Candidate Work
 
-- IMAP 邮箱增量同步。
-- OCR/视觉模型批处理。
-- 音频说话人分离。
-- 案件搜索和标签。
-- 模板版本管理。
+- OCR and vision processing for screenshots and PDFs when an API key is configured.
+- Audio/video transcription following the project transcription policy.
+- Template versioning and jurisdiction-specific document packs.
+- Better date/entity extraction for timeline construction.
+- Search across generated case workspaces.
 
-### P2
+### P2 Candidate Work
 
-- Web UI。
-- 多用户权限。
-- 云端部署。
-- 法条/案例检索增强。
+- Local web UI.
+- Guided interview layer.
+- Multi-user review workflow.
+- Optional integration with a mature document-assembly engine.
 
-## 5. 验收标准
+## 5. Acceptance Criteria
 
-- 给定一个含 `.eml` 和附件的样例目录，命令行能生成完整案件归档结构。
-- 原始材料不被修改。
-- 每份证据有编号、类型、来源、文件哈希、摘要、证明目的。
-- 缺失证据清单按案件类型输出“必须/建议/可选”。
-- 文书初稿明确标注待补事实和待人工审核项。
-- 无 API key 时流程不崩溃，有 pending task。
+- Given the sample input, `python -m legal_case.cli init-sample` followed by `run` creates a full case workspace.
+- Original material copies are stored under `00_original_email` / `01_original_materials` and are not overwritten by rerunning the same case ID.
+- Each evidence item has an ID, category, source, SHA-256 hash, proof purpose, and summary or pending task.
+- Missing required and suggested evidence is generated from the selected case type.
+- Draft documents contain review warnings and missing-fact / missing-evidence sections.
+- No API key is required for tests or the happy-path sample run.
+- Provider errors are logged and do not appear as legal-draft content.
