@@ -38,7 +38,7 @@ legalcase = "legal_case.cli:main"
 legal-case = "legal_case.cli:main"
 
 [project.urls]
-Homepage = "https://legal-case-automation.vercel.app"
+Homepage = "https://github.com/appleweiping/legal-case-automation"
 Source = "https://github.com/appleweiping/legal-case-automation"
 
 [tool.setuptools.packages.find]

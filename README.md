@@ -1,187 +1,139 @@
-<div align="center">
+# legal-case-automation · 消费维权案件材料整理
 
-<img src="./assets/banner.png" alt="Legal Case Automation — local-first legal document drafting" width="100%" />
+[![tests](https://github.com/appleweiping/legal-case-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/appleweiping/legal-case-automation/actions/workflows/ci.yml)
 
-# Legal Case Automation · 法律案件材料自动化
+把一个消费维权案件的原始材料（一个文件夹，或带附件的 `.eml` 邮件）整理成证据目录、时间线、缺证清单和文书初稿（Markdown / Word / Excel），给帮当事人整理材料的律师助理和法律志愿者用。
 
-**Turn a pile of messy Chinese consumer-dispute case materials into organized evidence, a missing-evidence checklist, and finalize-ready first-draft legal documents. Local-first. AI optional. Every draft is a review draft.**
+*English: a command-line tool that turns a folder or `.eml` of Chinese consumer-dispute materials into an evidence index, a timeline, a missing-evidence checklist and draft complaints (Markdown / Word / Excel). It runs locally; OCR and LLM summaries are optional. All output is in Chinese because the documents are Chinese legal filings.*
 
-[![tests](https://img.shields.io/badge/tests-12%20passing-2fae6a)]() [![license](https://img.shields.io/badge/license-MIT-6b8cff)](./LICENSE) [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab)]() [![local-first](https://img.shields.io/badge/local--first-no%20data%20egress-0e7c66)]()
+| 生成的民事起诉状初稿（`civil_complaint.docx`） | 生成的证据目录（`evidence_directory.xlsx`） |
+|---|---|
+| ![civil complaint draft](docs/img/civil_complaint_docx.png) | ![evidence directory](docs/img/evidence_directory_xlsx.png) |
 
-[Project site](https://legal-case-automation.vercel.app) · [PRD](./docs/PRD.md) · [Runbook](./docs/RUNBOOK.md)
+两张图来自仓库里的虚构示例案件，完整输出在 [`examples/sample-output/`](examples/sample-output/)。图是把生成的 `.docx` / `.xlsx` 转成网页后截的，在 Word / Excel 里打开排版会略有不同。
 
-</div>
+## 为什么做这个
 
-Local-first Python tool for Chinese consumer-dispute and legal-consultation material intake, evidence organization, missing-evidence review, and first-draft legal documents.
+消费维权咨询里最费时间的往往不是写文书，而是整理材料：当事人发来的是付款截图、聊天记录、合同照片和几封转发邮件，文件名都是 `IMG_0412.jpg` 这种。我想要一个工具先把这一步做掉：
 
-This project is built for real case files, not demos: it preserves original material copies, keeps AI optional, and treats generated legal text as a review draft.
+- 原件按类别复制归档（原文件不改动，记录 SHA-256），
+- 截图和扫描件在本机做 OCR，
+- 按日期抽出时间线，
+- 对照案件类型列出还缺哪些证据，并生成给当事人的补证话术，
+- 最后才是带"待补充"标记的文书初稿。
 
-The static landing page source lives in [`web/`](web/).
+文书只是初稿。它不会替你判断法律关系，也不会补出材料里没有的事实，缺什么就写"待补充"。
 
-## Features
+## 安装
 
-- Import a folder or `.eml` email with attachments.
-- Preserve original materials under a generated case workspace.
-- Classify common evidence types: email body, chat records, payment proof, contracts, administrative materials, images, audio, video, and other text.
-- Extract text from `.txt`, `.md`, `.csv`, `.json`, `.docx`, and `.eml`; create pending review tasks for images, audio, video, PDF, and legacy `.doc` files.
-- Generate:
-  - case summary
-  - timeline
-  - evidence directory
-  - missing-evidence checklist
-  - client follow-up wording
-  - human review checklist
-- Draft four document types in Markdown and Word:
-  - civil complaint
-  - administrative reconsideration application
-  - duty-performance application / complaint material
-  - administrative complaint
-- Export structured outputs as Markdown, DOCX, XLSX, and JSON.
-- Keep OpenAI and DeepSeek calls optional behind provider adapters.
+需要 Python 3.10+。
 
-## Quick Start
-
-From this repository:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[test]"
-.\.venv\Scripts\python -m legal_case.cli init-sample
-.\.venv\Scripts\python -m legal_case.cli run --input sample_case\inbox --case-type consumer_fraud --client-name 张三 --opponent-name 某某教育咨询有限公司
+```bash
+pip install "legal-case-automation[ocr] @ git+https://github.com/appleweiping/legal-case-automation"
 ```
 
-After `pip install -e .`, the same entry points are installed as console scripts —
-`legalcase init-sample` / `legalcase run ...` (alias: `legal-case`) — so you can drop
-the `python -m legal_case.cli` prefix.
+不需要识别图片时可以去掉 `[ocr]`，只装核心依赖（python-docx、openpyxl、pypdf）。OCR 用的是 [RapidOCR](https://github.com/RapidAI/RapidOCR)（PaddleOCR 模型的 ONNX 版本），第一次运行时会从 ModelScope 下载约 31 MB 模型，之后完全离线。
 
-The run writes a new case workspace under:
+## 跑一遍示例
+
+```bash
+legalcase init-sample --dir sample_case/inbox     # 生成虚构的示例材料（仓库里已有一份）
+legalcase run --input sample_case/inbox --case-id CASE-DEMO \
+  --client-name 张三 --opponent-name 某某教育咨询有限公司 \
+  --claim-goal "退还课程费 6800 元并赔偿"
+```
+
+实际输出（Windows，已装 OCR）：
 
 ```text
-workspace/cases/<case-id>_<case-type>/
+OCR: on (RapidOCR, local)
+LLM: off
+  E001  email          eml      case_email.eml
+  E002  chat           text     聊天记录_退款沟通.txt
+  E003  image          ocr      IMG_20260428_093114.jpg
+  E004  payment        ocr      Screenshot_20260501_143012.png
+  skip  聊天记录_退款沟通.txt (duplicate of an earlier file)
+  E005  contract       ocr      课程服务协议_扫描件.pdf
+
+evidence items : 5 (0 need manual review)
+timeline rows  : 8
+missing (must) : 身份信息/联系方式
+drafts         : administrative_complaint.docx, administrative_reconsideration.docx, civil_complaint.docx, duty_performance_application.docx
+output         : workspace\cases\CASE-DEMO_consumer-fraud
 ```
 
-If you reuse a `--case-id`, the tool creates a suffixed directory such as `_2` instead of overwriting an existing case workspace.
+几个值得注意的地方：
 
-## Run Your Own Case
+- 付款截图的文件名里没有"付款"二字，是 OCR 读到"支付成功""收款方""交易单号"后才归到付款凭证的；摘要里的金额和收款方也是从截图里读出来的。
+- 邮件附件里的聊天记录和文件夹里那份内容相同，按哈希去重了。
+- 课程开始日期 2026-05-10 只出现在合同扫描件里，OCR 之后进了时间线。
+- 加 `--no-ocr` 再跑一次：三张图片/扫描件会变成"待人工处理"任务，付款凭证也会出现在"必须补充"里。
 
-```powershell
-.\.venv\Scripts\python -m legal_case.cli run `
-  --input D:\cases\incoming_materials `
-  --case-type consumer_fraud `
-  --case-id CASE-2026-001 `
-  --client-name 张三 `
-  --opponent-name 某某教育咨询有限公司 `
+## 处理自己的案件
+
+```bash
+legalcase run --input path/to/materials --case-type consumer_fraud \
+  --case-id CASE-2026-001 --client-name 张三 --opponent-name 某某公司 \
   --claim-goal "退款、赔偿、承担维权成本"
 ```
 
-Supported case types:
+- `--input` 可以是文件夹（会递归读取，里面的 `.eml` 会拆出附件）或单个 `.eml`。
+- `--case-type`：`consumer_fraud`（消费欺诈/虚假宣传）、`product_quality`（产品质量）、`administrative_inaction`（投诉举报后行政机关不履职）。不同类型对应不同的必备证据清单，见 [`rules.py`](src/legal_case/rules.py)。
+- 输出写到 `workspace/cases/<案件编号>_<类型>/`；同一个编号再跑会生成 `_2`、`_3`，不会覆盖。
 
-- `consumer_fraud`
-- `product_quality`
-- `administrative_inaction`
-
-## Output Layout
+输出目录：
 
 ```text
-workspace/cases/CASE-2026-001_consumer-fraud/
-  00_original_email/
-  01_original_materials/
-  02_ai_results/
-  03_case_analysis/
-    case_summary.md
-    case_summary.docx
-    missing_evidence.md
-    missing_evidence.docx
-    timeline.md
-    timeline.xlsx
-  04_evidence_directory/
-    evidence_directory.md
-    evidence_directory.xlsx
-  05_document_drafts/
-    administrative_complaint.md
-    administrative_complaint.docx
-    administrative_reconsideration.md
-    administrative_reconsideration.docx
-    civil_complaint.md
-    civil_complaint.docx
-    duty_performance_application.md
-    duty_performance_application.docx
-  06_final_versions/
-  REVIEW_CHECKLIST.md
-  case_manifest.json
+00_original_email/        原始邮件
+01_original_materials/    原件副本，按类别分文件夹（付款凭证/聊天记录/合同协议/图片…）
+02_ai_results/            OCR 和文本提取结果，以及 pending_tasks.md（需人工处理的材料）
+03_case_analysis/         案件摘要、时间线（.md/.xlsx）、缺证清单和补证话术（.md/.docx）
+04_evidence_directory/    证据目录（.md/.xlsx）
+05_document_drafts/       民事起诉状、行政复议申请书、履职申请书、行政投诉材料（.md/.docx）
+06_final_versions/        空目录，放人工改定后的版本
+REVIEW_CHECKLIST.md       人工审核清单
+case_manifest.json        全部结构化结果
 ```
 
-## Architecture
+支持的输入：`.txt` `.md` `.csv` `.json` `.docx` `.eml` 直接读文本；带文字层的 PDF 直接读，扫描版 PDF 和 `.jpg` `.png` 等图片走 OCR；录音、视频和旧版 `.doc` 只生成待处理任务。
 
-```mermaid
-flowchart LR
-  A[Folder or .eml input] --> B[Intake]
-  B --> C[Immutable case workspace copy]
-  C --> D[Evidence classifier]
-  D --> E[Text extraction or pending media task]
-  E --> F[Case analysis]
-  F --> G[Missing-evidence rules]
-  F --> H[Timeline and evidence directory]
-  G --> I[Legal draft templates]
-  H --> J[Markdown / DOCX / XLSX / JSON exports]
-  I --> J
+## 可选：用大模型写证据摘要
+
+默认不调用任何模型，案件材料里常有身份证号、手机号和银行卡号。需要时显式打开：
+
+```bash
+pip install "legal-case-automation[llm] @ git+https://github.com/appleweiping/legal-case-automation"
+export OPENAI_API_KEY=...          # 或 DEEPSEEK_API_KEY
+legalcase run --input ... --llm openai --model gpt-5-mini
 ```
 
-The implementation is intentionally small:
+- 只有传了 `--llm openai|deepseek`（或设置 `LEGALCASE_LLM`）才会发送内容，环境里有 API key 本身不会。
+- 模型名用 `--model`，或 `OPENAI_MODEL` / `DEEPSEEK_MODEL`；只读取当前目录下的 `./.env`，模板见 [`config/settings.example.env`](config/settings.example.env)。
+- 模型只用来写每份证据的一两句摘要。缺证判断、时间线和文书结构都是规则生成的，请求失败时退回本地摘要，错误信息不会写进文书。
 
-- `legal_case.intake`: folder and `.eml` import, attachment filename hardening
-- `legal_case.classifier`: deterministic evidence classification
-- `legal_case.extractors`: local text extraction and pending media tasks
-- `legal_case.rules`: case-type evidence requirements
-- `legal_case.analysis`: summary, timeline, missing-evidence checks
-- `legal_case.documents`: draft templates
-- `legal_case.exporters`: Markdown, DOCX, XLSX, JSON writers
-- `legal_case.llm`: optional OpenAI / DeepSeek adapters
+## 和现有工具的区别
 
-## Privacy and Boundaries
+- **docassemble** 这类文书自动化平台是"问卷 → 拼装文书"：先回答结构化问题，再生成文书。这里反过来，从一堆没整理过的材料出发，先解决证据归档和缺证问题。两者可以叠加。
+- **直接把材料丢给聊天机器人**：快，但不会保留原件和哈希，不会告诉你哪份证据支撑哪条事实，也容易把材料里没有的内容写进文书。
 
-- The default path is fully local. No file is uploaded unless you explicitly configure an API key.
-- Original evidence copies are written under `00_original_email` and `01_original_materials`; the pipeline should not modify those after creation.
-- AI output is supporting material only. Drafts include missing-evidence and human-review sections because the tool must not invent facts.
-- API errors are logged and return `None` to callers; they are not inserted into legal drafts as fake content.
-- Do not put real client data in Git. `workspace/`, `.env`, `.agent/`, caches, and build artifacts are ignored.
+## 局限
 
-## Optional AI Providers
+- 规则只覆盖上面三类案件，关键词和缺证清单是我按常见消费纠纷写的，不是从判例里统计出来的。
+- 时间线只抓带完整年月日的句子，"昨天""下周一"这类相对日期不会进去。
+- OCR 对金额、单号、日期最容易认错，审核清单里专门列了逐字核对这一项。
+- 生成的文书不是法律意见，提交前必须由律师或熟悉程序的人核对主体、管辖、请求金额和证据。
 
-Copy the example env file and fill keys locally:
+## 开发
 
-```powershell
-Copy-Item config\settings.example.env .env
-notepad .env
+```bash
+git clone https://github.com/appleweiping/legal-case-automation && cd legal-case-automation
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e ".[test,ocr]"
+pytest -q
 ```
 
-Supported variables:
+测试不联网：`tests/conftest.py` 会清掉 API key 等环境变量并替换 `openai` 模块。没装 `[ocr]` 时 OCR 相关测试自动跳过。示例图片由 [`scripts/make_sample_images.py`](scripts/make_sample_images.py) 画出，内容全部虚构。
 
-```text
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5.5
-DEEPSEEK_API_KEY=
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
-LLM_TIMEOUT_SECONDS=60
-```
+## License
 
-`gpt-5.5` is only the default model id, and the tool does not validate it — the value is passed straight through to the provider. Set `OPENAI_MODEL` to a model your account actually has access to (or a lower-cost one). `LLM_TIMEOUT_SECONDS` bounds each request so a hung connection cannot block the run.
-
-## How It Compares
-
-Mature legal document-automation systems such as docassemble are usually interview-to-assembly platforms: they guide a user through structured questions, then assemble documents from the collected answers. Legal Case Automation is evidence-first instead. It starts from messy client material, normalizes the case workspace, identifies missing proof, and drafts reviewable documents from available evidence. A future web interview layer could sit on top of this pipeline, but the core remains local intake and evidence hygiene.
-
-References:
-
-- OpenAI API models: https://developers.openai.com/api/docs/models
-- docassemble: https://docassemble.org/
-
-## Development
-
-```powershell
-.\.venv\Scripts\python -m pip install -e ".[test]"
-.\.venv\Scripts\python -m pytest -q
-```
-
-Keep changes small and testable. Prefer deterministic rules for legal/evidence behavior; provider calls should stay optional and isolated behind adapters.
+MIT，见 [LICENSE](LICENSE)。
