@@ -48,5 +48,35 @@ def classify_path(path: Path) -> str:
     return "other"
 
 
+# Content cues for files whose names say nothing (IMG_0412.jpg, scan.pdf).
+# A category wins when at least `min_hits` of its cues appear in the text.
+CONTENT_CUES: list[tuple[str, list[str], int]] = [
+    ("payment", ["支付成功", "付款成功", "转账成功", "交易成功", "交易单号", "商户单号", "订单号", "收款方", "支付时间", "支付方式"], 2),
+    ("administrative", ["市场监督管理", "受理", "答复", "告知书", "投诉举报", "行政复议", "履职", "回执"], 2),
+    ("contract", ["甲方", "乙方", "协议", "合同", "签订", "签字", "盖章"], 3),
+]
+
+GENERIC_CATEGORIES = {"image", "text", "other"}
+
+
+def classify_text(text: str) -> str | None:
+    """Guess a category from extracted text, or None when nothing stands out."""
+    if not text:
+        return None
+    best: tuple[int, str] | None = None
+    for category, cues, min_hits in CONTENT_CUES:
+        hits = sum(1 for cue in cues if cue in text)
+        if hits >= min_hits and (best is None or hits > best[0]):
+            best = (hits, category)
+    return best[1] if best else None
+
+
+def refine_category(category: str, text: str) -> str:
+    """Keep a filename-based category unless it is generic and the content is clearer."""
+    if category not in GENERIC_CATEGORIES:
+        return category
+    return classify_text(text) or category
+
+
 def category_dir(category: str) -> str:
     return CATEGORY_DIRS.get(category, CATEGORY_DIRS["other"])

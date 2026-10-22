@@ -3,8 +3,15 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from .classifier import category_dir
 from .models import CaseAnalysis, CaseContext, EvidenceItem
 from .rules import get_rule
+
+# Wording that shows a requirement is met even when its label never appears.
+REQUIREMENT_HINTS = {
+    "付款凭证交易号": ["交易单号", "交易号", "订单号", "流水号"],
+    "退款申请和拒绝处理记录": ["申请退款", "不能退款", "拒绝退款", "不予退"],
+}
 
 CATEGORY_TO_REQUIREMENT = {
     "payment": ["付款凭证"],
@@ -17,7 +24,8 @@ CATEGORY_TO_REQUIREMENT = {
     "text": ["申请", "记录", "说明"],
 }
 
-DATE_RE = re.compile(r"(20\d{2}[年\-/\.](?:0?[1-9]|1[0-2])[月\-/\.](?:0?[1-9]|[12]\d|3[01])日?)")
+# Longest alternatives first, so "5月10日" is not read as "5月1".
+DATE_RE = re.compile(r"(20\d{2}[年\-/\.](?:1[0-2]|0?[1-9])[月\-/\.](?:3[01]|[12]\d|0?[1-9])(?!\d)日?)")
 
 
 def analyze_case(context: CaseContext, evidence: list[EvidenceItem]) -> CaseAnalysis:
@@ -40,7 +48,7 @@ def analyze_case(context: CaseContext, evidence: list[EvidenceItem]) -> CaseAnal
     if any(item.pending_task for item in evidence):
         warnings.append("存在图片/音视频/PDF等未完成识别任务，事实摘要可能不完整。")
 
-    summary = build_summary(context, evidence, rule.label)
+    summary = build_summary(context, evidence, rule.label, timeline)
     supplement = build_supplement_message(context, missing_required, missing_suggested)
     return CaseAnalysis(
         summary=summary,
@@ -53,31 +61,85 @@ def analyze_case(context: CaseContext, evidence: list[EvidenceItem]) -> CaseAnal
     )
 
 
-def build_summary(context: CaseContext, evidence: list[EvidenceItem], label: str) -> str:
-    counts = Counter(item.category for item in evidence)
-    count_text = "、".join(f"{k}:{v}" for k, v in sorted(counts.items())) or "暂无材料"
-    extracted = [item.summary or _first_sentence(item.text) for item in evidence if item.summary or item.text]
-    key = "；".join(x for x in extracted[:5] if x)
-    if not key:
-        key = "目前材料主要为文件清单，图片/音视频/PDF仍需进一步识别或人工补充说明。"
-    hint = f" 用户补充事实：{context.facts_hint}" if context.facts_hint else ""
-    return f"本案初步归类为{label}。当事人：{context.client_name}；相对方/被告：{context.opponent_name}。已收材料统计：{count_text}。初步事实线索：{key}。{hint}".strip()
+def build_summary(context: CaseContext, evidence: list[EvidenceItem], label: str, timeline: list[dict[str, str]] | None = None, max_rows: int = 12) -> str:
+    """Plain summary: who, what was received, and the dated facts in order."""
+    counts = Counter(category_dir(item.category) for item in evidence)
+    count_text = "、".join(f"{name}{n}份" for name, n in sorted(counts.items())) or "暂无"
+    lines = [
+        f"本案初步归类为{label}。当事人：{context.client_name}；相对方：{context.opponent_name}。"
+        f"已收材料{len(evidence)}份（{count_text}）。"
+    ]
+    dated = [row for row in (timeline if timeline is not None else build_timeline(evidence)) if row["source"] != "system"]
+    if dated:
+        lines.append("按时间整理的事实线索（均需对照原件核实）：")
+        lines.extend(f"- {row['date']}：{row['event']}（{row['source']}）" for row in dated[:max_rows])
+        if len(dated) > max_rows:
+            lines.append(f"- 另有 {len(dated) - max_rows} 条，见时间线。")
+    else:
+        lines.append("现有材料未识别出明确日期，需要客户补充关键时间点。")
+    dated_sources = {row["source"] for row in dated}
+    others = [item for item in evidence if item.evidence_id not in dated_sources and item.category != "email"]
+    if others:
+        lines.append("其他材料：")
+        lines.extend(f"- {item.evidence_id} {item.original_name}：{_clip(item.summary or item.pending_task or '', 70)}" for item in others)
+    if context.facts_hint:
+        lines.append(f"用户补充事实：{context.facts_hint}")
+    return "\n".join(lines)
 
 
-def build_timeline(evidence: list[EvidenceItem]) -> list[dict[str, str]]:
-    rows: list[dict[str, str]] = []
+def build_timeline(evidence: list[EvidenceItem], max_rows_per_item: int = 8) -> list[dict[str, str]]:
+    """One row per dated line of text, sorted by date.
+
+    A chat log with four dated messages gives four rows; a payment receipt gives
+    one row carrying its one-line summary.
+    """
+    keyed: list[tuple[tuple[int, int, int], str, dict[str, str]]] = []
     for item in evidence:
-        dates = []
-        if item.happened_at:
-            dates.append(item.happened_at)
-        if item.text:
-            dates.extend(DATE_RE.findall(item.text))
-        if dates:
-            for d in sorted(set(dates))[:3]:
-                rows.append({"date": d, "event": item.summary or _first_sentence(item.text) or item.original_name, "source": item.evidence_id})
+        seen: set[tuple[str, str]] = set()
+        count = 0
+        for line in _dated_lines(item.text):
+            for match in DATE_RE.finditer(line):
+                key = _date_key(match.group(1))
+                if key is None:
+                    continue
+                if item.category == "payment" and item.summary:
+                    event = item.summary
+                else:
+                    event = _clip(line)
+                date = f"{key[0]}-{key[1]:02d}-{key[2]:02d}"
+                if (date, event) in seen or count >= max_rows_per_item:
+                    continue
+                seen.add((date, event))
+                count += 1
+                keyed.append((key, item.evidence_id, {"date": date, "event": event, "source": item.evidence_id}))
+    rows = [row for _key, _source, row in sorted(keyed, key=lambda entry: (entry[0], entry[1]))]
     if not rows:
         rows.append({"date": "待补充", "event": "现有材料未稳定识别出明确日期，需要客户补充关键时间点。", "source": "system"})
     return rows
+
+
+def _dated_lines(text: str) -> list[str]:
+    lines = []
+    for raw in (text or "").splitlines():
+        for part in re.split(r"(?<=[。！？])", raw):
+            if DATE_RE.search(part):
+                lines.append(part.strip())
+    return lines
+
+
+def _date_key(raw: str) -> tuple[int, int, int] | None:
+    numbers = re.findall(r"\d+", raw)
+    if len(numbers) < 3:
+        return None
+    year, month, day = (int(n) for n in numbers[:3])
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return None
+    return year, month, day
+
+
+def _clip(line: str, limit: int = 90) -> str:
+    clean = re.sub(r"\s+", " ", line).strip()
+    return clean if len(clean) <= limit else clean[: limit - 1] + "…"
 
 
 def build_supplement_message(context: CaseContext, missing_required: list[str], missing_suggested: list[str]) -> str:
@@ -93,6 +155,8 @@ def build_supplement_message(context: CaseContext, missing_required: list[str], 
 
 
 def _requirement_present(req: str, present_terms: set[str], text_blob: str) -> bool:
+    if any(hint in text_blob for hint in REQUIREMENT_HINTS.get(req, [])):
+        return True
     parts = re.split(r"[/、和或]+", req)
     for part in parts:
         part = part.strip()

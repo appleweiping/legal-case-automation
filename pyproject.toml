@@ -4,43 +4,50 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "legal-case-automation"
-version = "0.1.0"
-description = "Email-first evidence organizer and legal document draft assistant for Chinese consumer/legal consultation workflows."
+version = "0.2.0"
+description = "Turn a folder of Chinese consumer-dispute materials into an evidence index, timeline, missing-evidence checklist and first-draft complaints."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [
-  { name = "Legal Case Automation maintainers" },
+  { name = "Weiping Yan" },
 ]
-keywords = ["legal-tech", "document-automation", "evidence", "consumer-disputes", "python"]
+keywords = ["legal-tech", "evidence", "consumer-disputes", "ocr", "docx"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Legal Industry",
+  "Natural Language :: Chinese (Simplified)",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
   "Topic :: Office/Business",
   "Topic :: Text Processing",
 ]
 dependencies = [
-  "pydantic>=2.7",
   "python-docx>=1.1.2",
   "openpyxl>=3.1.5",
+  "pypdf>=4.0",
   "python-dotenv>=1.0.1",
-  "openai>=1.70.0",
 ]
 
 [project.optional-dependencies]
-media = ["pillow>=10.0.0"]
+ocr = ["rapidocr>=3.0", "onnxruntime>=1.17", "pypdfium2>=4.30"]
+llm = ["openai>=1.70.0"]
 test = ["pytest>=8.2"]
 
 [project.scripts]
 legalcase = "legal_case.cli:main"
 legal-case = "legal_case.cli:main"
 
+[project.urls]
+Homepage = "https://legal-case-automation.vercel.app"
+Source = "https://github.com/appleweiping/legal-case-automation"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+legal_case = ["sample_data/*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+markers = ["ocr: needs the optional OCR extra (skipped when it is not installed)"]

@@ -31,7 +31,7 @@ class EvidenceItem:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        data["stored_path"] = str(self.stored_path)
+        data["stored_path"] = Path(self.stored_path).as_posix()
         return data
 
 
