@@ -187,15 +187,19 @@ def write_outputs(
         ocr_line = "RapidOCR（本地运行）" + ("，已识别图片/扫描件，请逐字核对" if ocr_used else "")
     else:
         ocr_line = '未安装（pip install "legal-case-automation[ocr]"）'
-    review_md = f"""# 人工审核清单
-
-- [ ] 核对原被告/申请人/被申请人主体信息。
-- [ ] 核对管辖法院或复议机关。
-- [ ] 核对诉讼请求金额和计算方式。
-- [ ] 核对所有证据原件、来源、完整上下文。
-- [ ] 逐字校对图片 OCR 结果（金额、单号、日期最容易认错）。
-- [ ] 处理 02_extracted_text/pending_tasks.md 中的待识别材料。
-- [ ] 删除或标注无法证实的事实。
+    # Only list checks that apply to this run.
+    checks = [
+        "核对原被告/申请人/被申请人主体信息。",
+        "核对管辖法院或复议机关。",
+        "核对诉讼请求金额和计算方式。",
+        "核对所有证据原件、来源、完整上下文。",
+    ]
+    if ocr_used:
+        checks.append("逐字校对图片 OCR 结果（金额、单号、日期最容易认错）。")
+    if pending:
+        checks.append(f"处理 {dirs['extracted'].name}/pending_tasks.md 中的 {len(pending)} 份待识别材料。")
+    checks.append("删除或标注无法证实的事实。")
+    review_md = "# 人工审核清单\n\n" + "\n".join(f"- [ ] {check}" for check in checks) + f"""
 
 ## 本次运行
 

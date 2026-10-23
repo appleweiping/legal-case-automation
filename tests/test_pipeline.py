@@ -56,7 +56,24 @@ def test_pipeline_sample_offline(tmp_path: Path, no_model_calls):
     # With OCR off, screenshots become manual tasks instead of guesses.
     screenshot = next(item for item in manifest["evidence"] if item["original_name"].startswith("Screenshot_"))
     assert screenshot["pending_task"] and screenshot["text"] == ""
-    assert "未启用" in (out / "REVIEW_CHECKLIST.md").read_text(encoding="utf-8-sig")
+    checklist = (out / "REVIEW_CHECKLIST.md").read_text(encoding="utf-8-sig")
+    assert "未启用" in checklist
+    assert (out / "02_extracted_text" / "pending_tasks.md").exists()
+    assert "02_extracted_text/pending_tasks.md" in checklist
+    assert "逐字校对图片 OCR 结果" not in checklist
+
+
+def test_checklist_only_mentions_pending_tasks_when_there_are_some(tmp_path: Path, no_model_calls):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "聊天记录.txt").write_text("2026年5月1日 客服：不满意可以退费。\n2026年5月5日 客服：不能退款。", encoding="utf-8")
+
+    out = run_pipeline(inbox, tmp_path / "workspace", _context(), use_ocr=False)
+
+    assert not (out / "02_extracted_text" / "pending_tasks.md").exists()
+    assert "pending_tasks.md" not in (out / "REVIEW_CHECKLIST.md").read_text(encoding="utf-8-sig")
+    draft = (out / "05_document_drafts" / "civil_complaint.md").read_text(encoding="utf-8-sig")
+    assert draft.startswith("# 民事起诉状（自动生成初稿，需人工审核）")
 
 
 def test_pipeline_uses_llm_only_when_asked(tmp_path: Path, monkeypatch):
