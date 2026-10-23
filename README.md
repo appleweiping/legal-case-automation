@@ -86,7 +86,7 @@ legalcase run --input path/to/materials --case-type consumer_fraud \
 ```text
 00_original_email/        原始邮件
 01_original_materials/    原件副本，按类别分文件夹（付款凭证/聊天记录/合同协议/图片…）
-02_ai_results/            OCR 和文本提取结果，以及 pending_tasks.md（需人工处理的材料）
+02_extracted_text/        OCR 和文本提取结果，以及 pending_tasks.md（需人工处理的材料）
 03_case_analysis/         案件摘要、时间线（.md/.xlsx）、缺证清单和补证话术（.md/.docx）
 04_evidence_directory/    证据目录（.md/.xlsx）
 05_document_drafts/       民事起诉状、行政复议申请书、履职申请书、行政投诉材料（.md/.docx）

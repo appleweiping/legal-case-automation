@@ -75,7 +75,7 @@ def run_pipeline(
 
             if extraction.text:
                 folder = "OCR文字识别" if extraction.method == "ocr" else "文本提取"
-                write_markdown(dirs["ai"] / folder / f"{evidence_id}_{Path(source.original_name).stem}.md", extraction.text)
+                write_markdown(dirs["extracted"] / folder / f"{evidence_id}_{Path(source.original_name).stem}.md", extraction.text)
 
     analysis = analyze_case(context, evidence)
     write_outputs(case_dir, dirs, context, analysis, evidence, llm, use_ocr)
@@ -86,7 +86,7 @@ def create_case_dirs(case_dir: Path) -> dict[str, Path]:
     mapping = {
         "email": case_dir / "00_original_email",
         "materials": case_dir / "01_original_materials",
-        "ai": case_dir / "02_ai_results",
+        "extracted": case_dir / "02_extracted_text",
         "casework": case_dir / "03_case_analysis",
         "evidence": case_dir / "04_evidence_directory",
         "drafts": case_dir / "05_document_drafts",
@@ -173,7 +173,7 @@ def write_outputs(
     pending = [item for item in evidence if item.pending_task]
     if pending:
         pending_md = "# 待处理识别任务\n\n" + "\n".join(f"- {item.evidence_id} {item.original_name}：{item.pending_task}" for item in pending)
-        write_markdown(dirs["ai"] / "pending_tasks.md", pending_md)
+        write_markdown(dirs["extracted"] / "pending_tasks.md", pending_md)
 
     for filename, md in render_all_drafts(context, analysis, evidence).items():
         md_path = dirs["drafts"] / filename
@@ -194,7 +194,7 @@ def write_outputs(
 - [ ] 核对诉讼请求金额和计算方式。
 - [ ] 核对所有证据原件、来源、完整上下文。
 - [ ] 逐字校对图片 OCR 结果（金额、单号、日期最容易认错）。
-- [ ] 处理 02_ai_results/pending_tasks.md 中的待识别材料。
+- [ ] 处理 02_extracted_text/pending_tasks.md 中的待识别材料。
 - [ ] 删除或标注无法证实的事实。
 
 ## 本次运行
