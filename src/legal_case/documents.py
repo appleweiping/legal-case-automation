@@ -27,7 +27,7 @@ def warning_section(analysis: CaseAnalysis) -> str:
 
 
 def civil_complaint(context: CaseContext, analysis: CaseAnalysis, evidence: list[EvidenceItem]) -> str:
-    return f"""# 民事起诉状（AI初稿，需人工审核）
+    return f"""# 民事起诉状（自动生成初稿，需人工审核）
 
 原告：{context.client_name}，身份信息、住所、联系方式：待补充。
 
@@ -71,7 +71,7 @@ def civil_complaint(context: CaseContext, analysis: CaseAnalysis, evidence: list
 
 def administrative_reconsideration(context: CaseContext, analysis: CaseAnalysis, evidence: list[EvidenceItem]) -> str:
     agency = context.agency_name or "被申请行政机关（待补充）"
-    return f"""# 行政复议申请书（AI初稿，需人工审核）
+    return f"""# 行政复议申请书（自动生成初稿，需人工审核）
 
 申请人：{context.client_name}，身份信息、住所、联系方式：待补充。
 
@@ -115,7 +115,7 @@ def administrative_reconsideration(context: CaseContext, analysis: CaseAnalysis,
 
 def duty_performance_application(context: CaseContext, analysis: CaseAnalysis, evidence: list[EvidenceItem]) -> str:
     agency = context.agency_name or "相关行政机关（待补充）"
-    return f"""# 举报履职申请书（AI初稿，需人工审核）
+    return f"""# 举报履职申请书（自动生成初稿，需人工审核）
 
 申请人/举报人：{context.client_name}，联系方式：待补充。
 
@@ -146,7 +146,7 @@ def duty_performance_application(context: CaseContext, analysis: CaseAnalysis, e
 def administrative_complaint(context: CaseContext, analysis: CaseAnalysis, evidence: list[EvidenceItem]) -> str:
     agency = context.agency_name or "被告行政机关（待补充）"
     court = context.court_name or "有管辖权的人民法院"
-    return f"""# 行政起诉状（AI初稿，需人工审核）
+    return f"""# 行政起诉状（自动生成初稿，需人工审核）
 
 原告：{context.client_name}，身份信息、住所、联系方式：待补充。
 
